@@ -5670,6 +5670,46 @@ describe('Link', () => {
     expect(mock).toHaveBeenCalledTimes(1)
   })
 
+  test('Link.preload="render" preloads each new destination', async () => {
+    let setTo: (to: '/posts' | '/about') => void = () => {}
+    const rootRoute = createRootRoute({
+      component: function Root() {
+        const [to, set] = React.useState<'/posts' | '/about'>('/posts')
+        setTo = set
+        return (
+          <Link to={to} preload="render">
+            Dynamic render preload
+          </Link>
+        )
+      },
+    })
+    const postsRoute = createRoute({
+      getParentRoute: () => rootRoute,
+      path: '/posts',
+    })
+    const aboutRoute = createRoute({
+      getParentRoute: () => rootRoute,
+      path: '/about',
+    })
+    const router = createRouter({
+      routeTree: rootRoute.addChildren([postsRoute, aboutRoute]),
+      history,
+    })
+    const preloadRouteSpy = vi.spyOn(router, 'preloadRoute')
+
+    render(<RouterProvider router={router} />)
+
+    const link = await screen.findByRole('link', {
+      name: 'Dynamic render preload',
+    })
+    await waitFor(() => expect(preloadRouteSpy).toHaveBeenCalledOnce())
+    expect(link).toHaveAttribute('href', '/posts')
+
+    act(() => setTo('/about'))
+    await waitFor(() => expect(preloadRouteSpy).toHaveBeenCalledTimes(2))
+    expect(link).toHaveAttribute('href', '/about')
+  })
+
   test.each([undefined, false, 'render', 'viewport'] as const)(
     'Link.preload="%s" should not preload on focus, hover, or touchstart',
     async (preloadMode) => {

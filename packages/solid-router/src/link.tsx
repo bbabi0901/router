@@ -275,7 +275,7 @@ function createLinkProps(
     return Solid.mergeProps(propsSafeToSpread, props) as any
   }
 
-  let hasRenderFetched = false
+  let renderFetchedHref: string | undefined
 
   const preload = () =>
     !options.reloadDocument &&
@@ -333,12 +333,13 @@ function createLinkProps(
   useIntersectionObserver(ref, enqueuePreload, preload)
 
   Solid.createEffect(() => {
-    if (hasRenderFetched) {
+    if (preload() !== 'render') {
       return
     }
-    if (preload() === 'render') {
+    const nextHref = linkState()[0 /* href */]
+    if (nextHref && renderFetchedHref !== nextHref) {
+      renderFetchedHref = nextHref
       doPreload()
-      hasRenderFetched = true
     }
   })
 
